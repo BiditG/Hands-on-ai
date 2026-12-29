@@ -3,7 +3,8 @@ import { createHash, randomBytes } from 'crypto'
 import { z } from 'zod'
 import { createAdminSupabaseClient } from '@/lib/backend/supabase'
 import { GUEST_SESSION_COOKIE, hashGuestToken } from '@/lib/backend/guest-session'
-import { jsonError, requireRole } from '@/lib/backend/http'
+import { jsonError } from '@/lib/backend/http'
+import { setWorkshopPreview } from '@/lib/backend/workshop-preview'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store')
@@ -21,16 +22,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!/^[A-Z0-9]{6}$/.test(canonicalCode))
       return jsonError(res, 400, 'Workshop access codes must contain exactly six letters or numbers.')
     if (canonicalCode === 'TESTAI') {
-      if (process.env.NODE_ENV !== 'development') {
-        const auth = await requireRole(req, res, ['ADMIN', 'SUPER_ADMIN'])
-        if (!auth) return
-      }
       if (!parsed.data.courseId) return jsonError(res, 400, 'Choose a course to preview.')
       const db = createAdminSupabaseClient()
       const { data: course } = await db.from('courses').select('id,slug,duration_days').eq('id', parsed.data.courseId).eq('is_active', true).eq('publication_state', 'PUBLISHED').eq('available_physical', true).maybeSingle()
       if (!course) return jsonError(res, 404, 'Choose an active, published course to preview.')
       res.setHeader('Cache-Control', 'private, no-store')
-      return res.status(200).json({ redeemed: true, testPreview: true, workshopPreview: process.env.NODE_ENV === 'development', courseId: course.id, courseSlug: course.slug, durationDays: course.duration_days, studentName: parsed.data.fullName })
+      setWorkshopPreview(res, course.id)
+      return res.status(200).json({ redeemed: true, testPreview: true, workshopPreview: true, courseId: course.id, courseSlug: course.slug, durationDays: course.duration_days, studentName: parsed.data.fullName })
     }
     const codeHash = createHash('sha256').update(canonicalCode).digest('hex')
     const db = createAdminSupabaseClient()
@@ -73,7 +71,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       studentName: parsed.data.fullName,
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message.toLowerCase() : ''
+    const detail = error && typeof error === 'object' ? error as { message?: string; code?: string } : {}
+    const message = String(detail.message || '').toLowerCase()
     const knownErrors: Array<[string, string]> = [
       ['invalid code', 'That workshop access code is invalid. Check it and try again.'],
       ['expired', 'That workshop access code has expired. Ask your workshop organizer for help.'],
@@ -87,6 +86,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ['valid nepal mobile', 'Enter a 10-digit Nepal mobile number starting with 97 or 98.'],
     ]
     const match = knownErrors.find(([fragment]) => message.includes(fragment))
-    return jsonError(res, 400, match?.[1] || 'The code could not be redeemed. Verify the details and workshop code, then try again.')
+    if (match) return jsonError(res, 400, match[1])
+    console.error('Physical course redemption failed', { code: detail.code || 'unknown' })
+    return jsonError(res, 503, 'Course access is temporarily unavailable. Please contact the workshop organizer if this continues.')
   }
 }

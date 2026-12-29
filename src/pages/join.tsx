@@ -38,7 +38,7 @@ const Join: NextPageWithLayout = (): JSX.Element => {
     try {
       const response = await fetch('/api/course-codes/redeem', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName: name.trim(), email: email.trim(), phone: phone.trim(), code: accessCode.trim(), courseId: isTestCode ? testCourseId : selectedCourseId || undefined }),
+        body: JSON.stringify({ fullName: name.trim(), email: email.trim(), phone: phone.trim(), code: accessCode.trim(), courseId: isTestCode ? selectedCourseId || testCourseId : selectedCourseId || undefined }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'That access code is not valid.')
@@ -62,10 +62,10 @@ const Join: NextPageWithLayout = (): JSX.Element => {
         <TextField label="Student full name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" required fullWidth inputProps={{ minLength: 2, maxLength: 120 }} />
         <TextField label="Student email address" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required fullWidth inputProps={{ maxLength: 254 }} />
         <TextField label="Student phone number" type="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" required fullWidth inputProps={{ inputMode: 'numeric', pattern: '9[78][0-9]{8}', minLength: 10, maxLength: 10 }} error={phone.length > 0 && !/^9[78]\d{8}$/.test(phone)} helperText="Enter 10 digits starting with 97 or 98." />
-        <TextField label="Workshop access code" value={accessCode} onChange={e => setAccessCode(e.target.value)} required fullWidth inputProps={{ maxLength: 40, autoCapitalize: 'characters' }} helperText={isTestCode ? 'Test preview code · available locally in development' : undefined} />
-        {isTestCode && <TextField select label="Course to preview" value={testCourseId} onChange={e => setTestCourseId(e.target.value)} required fullWidth>{courses.map(course => <MenuItem key={course.id} value={course.id}>{course.title}</MenuItem>)}</TextField>}
+        <TextField label="Workshop access code" value={accessCode} onChange={e => setAccessCode(e.target.value)} required fullWidth inputProps={{ maxLength: 40, autoCapitalize: 'characters' }} helperText={isTestCode ? 'Test preview · progress is not saved' : undefined} />
+        {isTestCode && !selectedCourseId && <TextField select label="Course to preview" value={testCourseId} onChange={e => setTestCourseId(e.target.value)} required fullWidth>{courses.filter(course => course.available_physical !== false).map(course => <MenuItem key={course.id} value={course.id}>{course.title}</MenuItem>)}</TextField>}
         {error && <Alert severity="error">{error}</Alert>}
-        <Button type="submit" variant="contained" size="large" disabled={loading || (isTestCode && !testCourseId)}>{loading ? 'Checking code…' : isTestCode ? 'Preview as student' : 'Join course'}</Button>
+        <Button type="submit" variant="contained" size="large" disabled={loading || (isTestCode && !selectedCourseId && !testCourseId)}>{loading ? 'Checking code…' : isTestCode ? 'Preview as student' : 'Join course'}</Button>
       </Box>
     </Paper>
   </Container></Box>

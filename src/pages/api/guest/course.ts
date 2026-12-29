@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createAdminSupabaseClient } from '@/lib/backend/supabase'
 import { getGuestEnrollment } from '@/lib/backend/guest-session'
+import { hasWorkshopPreview } from '@/lib/backend/workshop-preview'
 import { getUser, jsonError } from '@/lib/backend/http'
 
 type Row = Record<string, any>
@@ -33,9 +34,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== 'GET') return jsonError(res, 405, 'Method not allowed.')
   const db = createAdminSupabaseClient()
   const session = await getGuestEnrollment(req)
-  const previewId = process.env.NODE_ENV === 'development' && req.query.workshopPreview === '1' &&
+  const previewId = req.query.workshopPreview === '1' &&
     typeof req.query.courseId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.query.courseId)
-    ? req.query.courseId : ''
+    && hasWorkshopPreview(req, req.query.courseId) ? req.query.courseId : ''
+  if (req.query.workshopPreview === '1' && !previewId) return jsonError(res, 401, 'Enter the workshop code again to open the preview.')
   if (previewId) {
     const { data: physical } = await db.from('courses').select('id').eq('id', previewId).eq('available_physical', true).eq('is_active', true).eq('publication_state', 'PUBLISHED').maybeSingle()
     if (!physical) return jsonError(res, 404, 'This physical course is unavailable.')
