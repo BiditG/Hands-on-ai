@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto'
 import { createAdminSupabaseClient } from './supabase'
 import { buildCertificatePdf, CertificateTemplate } from './certificate-pdf'
+import { resendError } from './mail'
+import { sendSmtpMail, smtpConfigured } from './smtp'
 
 type Row = Record<string, any>
 
@@ -20,6 +22,14 @@ async function loadTemplate(): Promise<CertificateTemplate | undefined> {
 export const validCertificateEmail = (value: string): boolean => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 
 async function sendCertificateEmail(email: string, name: string, course: string, number: string, pdf: Uint8Array): Promise<void> {
+  if (smtpConfigured()) {
+    await sendSmtpMail({
+      to: email, subject: `Your Hands On AI certificate for ${course}`,
+      text: `Hello ${name},\n\nYour certificate for ${course} is attached.\n\nCertificate ID: ${number}\nHands On AI`,
+      attachments: [{ filename: `${number}.pdf`, content: Buffer.from(pdf) }],
+    })
+    return
+  }
   const key = process.env.RESEND_API_KEY
   const from = process.env.RESEND_FROM_EMAIL
   if (!key || !from) throw new Error('Email delivery is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL.')
@@ -32,7 +42,7 @@ async function sendCertificateEmail(email: string, name: string, course: string,
       attachments: [{ filename: `${number}.pdf`, content: Buffer.from(pdf).toString('base64') }],
     }),
   })
-  if (!response.ok) throw new Error(`The email provider rejected delivery (${response.status}).`)
+  if (!response.ok) throw new Error(await resendError(response))
 }
 
 export async function prepareCertificate(certificate: Row, courseName: string, email?: string): Promise<{ certificate: Row; emailStatus: string }> {
