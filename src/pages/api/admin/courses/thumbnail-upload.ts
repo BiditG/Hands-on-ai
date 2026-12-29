@@ -26,9 +26,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const db = createAdminSupabaseClient()
   const path = `${auth.user.id}/${crypto.randomUUID()}.${TYPES[contentType]}`
-  const upload = async () => db.storage.from('course-assets').upload(path, Buffer.concat(chunks), { contentType, upsert: true })
+  const upload = (): Promise<{ data: unknown; error: { message: string } | null }> => db.storage.from('course-assets').upload(path, Buffer.concat(chunks), { contentType, upsert: true })
   let { error } = await upload()
-  if (error && (error.statusCode === '404' || error.message.toLowerCase().includes('bucket not found'))) {
+  if (error && /bucket not found|not found|404/i.test(error.message)) {
     const { error: bucketError } = await db.storage.createBucket('course-assets', { public: false, fileSizeLimit: MAX_BYTES, allowedMimeTypes: Object.keys(TYPES) })
     if (!bucketError || bucketError.message.toLowerCase().includes('already exists')) ({ error } = await upload())
   }

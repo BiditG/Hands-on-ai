@@ -78,7 +78,7 @@ const Profile: NextPageWithLayout = () => {
             return <Card key={enrollment.id} elevation={0} sx={{ border: '1px solid #E8DDCB', borderRadius: 3 }}><CardContent>
               <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} spacing={2}>
                 <Box><Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap"><Typography variant="h6" fontWeight={700}>{course.title || 'Course'}</Typography><Chip size="small" label={online ? 'Online class' : 'Physical class'} color={online ? 'secondary' : 'default'} /><Chip size="small" label={enrollment.enrollment_status} color={enrollment.enrollment_status === 'COMPLETED' ? 'success' : 'primary'} /></Stack><Typography color="text.secondary" variant="body2" sx={{ mt: .5 }}>{course.duration_days}-day course · Joined {enrollment.enrolled_at ? new Date(enrollment.enrolled_at).toLocaleDateString() : '—'}</Typography></Box>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                <Stack direction="row" flexWrap="wrap" sx={{ gap: 1 }}>
                   {online && <Button component="a" href={`/course?courseId=${encodeURIComponent(course.id || enrollment.course_id)}`} variant="outlined">Learning materials</Button>}
                   {online && (enrollment.assessment_unlocked ? <Button component="a" href={`/assessment?courseId=${encodeURIComponent(enrollment.course_id)}`} variant="contained">Final assessment</Button> : <Chip label="Assessment locked" variant="outlined" />)}
                   {online && course.online_class_url && <Button component="a" href={course.online_class_url} target="_blank" rel="noreferrer" endIcon={<ArrowForwardRounded />}>Online class link</Button>}

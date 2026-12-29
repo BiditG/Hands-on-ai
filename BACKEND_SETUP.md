@@ -59,7 +59,11 @@ Table privileges are granted by role and combined with RLS ownership/admin polic
 
 For storage uploads, request a signed upload token from `POST /api/admin/storage/upload-url`, then upload with the Supabase Storage client. Upload URL requests restrict MIME types and size; policies restrict paths and operations. Signed download URLs expire after 60 seconds.
 
-Certificate PDFs use the existing `public/images/certificate.png` as the template. The student must own a completed enrollment and have a passing final assessment of at least 60%. The authenticated profile supplies the printed name.
+Certificate PDFs use the default design or an image uploaded in **Admin → Certificates**. Apply `202612230001_certificate_templates_and_delivery.sql` after the earlier migrations. Upload a PNG or JPG up to 5 MB and adjust the name position, size, and color in the preview. Changes apply to newly generated certificates.
+
+Physical workshop students join with their name, email, phone, and workshop code. Their details are stored in Supabase. Published class materials appear in the course dashboard. After a student completes the modules and passes the assessment, the system generates and emails their certificate. Administrators can also select workshop participants and issue certificates directly from the Certificates page. Failed deliveries can be retried there.
+
+Certificate email delivery requires server-side `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL`. The PDF remains available if delivery fails. Upload and publish the class slides in the physical course editor before students join. PDF decks display directly in the browser. PowerPoint previews use the Microsoft Office viewer.
 
 ## 6. Phase 1 APIs
 

@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createAdminSupabaseClient } from '@/lib/backend/supabase'
 import { getUser, jsonError } from '@/lib/backend/http'
-import { buildCertificatePdf } from '@/lib/backend/certificate-pdf'
+import { newCertificateNumber, prepareCertificate } from '@/lib/backend/certificate-delivery'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   if (req.method !== 'POST' && req.method !== 'GET') return jsonError(res, 405, 'Method not allowed.')
@@ -22,7 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   let { data: certificate } = await db.from('certificates').select('*').eq('enrollment_id', enrollment.id).maybeSingle()
   if (req.method === 'GET' && !certificate) return jsonError(res, 404, 'Certificate has not been issued.')
   if (req.method === 'POST' && !certificate) {
-    const number = `HOAI-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+    const number = newCertificateNumber()
     const { data, error } = await db.from('certificates').insert({ student_id: user.id, enrollment_id: enrollment.id, course_id: enrollment.course_id, certificate_number: number, student_name: profile.full_name, score_percentage: attempt.score_percentage }).select().single()
     if (error || !data) {
       const { data: existing } = await db.from('certificates').select('*').eq('enrollment_id', enrollment.id).maybeSingle()
@@ -30,17 +30,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       certificate = existing
     } else certificate = data
   }
-  if (certificate && !certificate.certificate_file_path) {
-    const pdf = await buildCertificatePdf({ studentName: profile.full_name, courseName: course.title, issuedAt: new Date(certificate.issued_at), certificateNumber: certificate.certificate_number })
-    const filePath = `${user.id}/${certificate.id}.pdf`
-    const { error: uploadError } = await db.storage.from('certificates').upload(filePath, pdf, { contentType: 'application/pdf', upsert: true })
-    if (uploadError) return jsonError(res, 503, 'Certificate was recorded but its PDF could not be stored.')
-    const { error: pathError } = await db.from('certificates').update({ certificate_file_path: filePath }).eq('id', certificate.id)
-    if (pathError) return jsonError(res, 503, 'Certificate was created but its download could not be activated.')
-    certificate.certificate_file_path = filePath
+  let emailStatus: string | undefined
+  if (certificate && req.method === 'POST') {
+    try {
+      const prepared = await prepareCertificate(certificate, course.title, user.email)
+      certificate = prepared.certificate as typeof certificate
+      emailStatus = prepared.emailStatus
+    } catch (error) { return jsonError(res, 503, error instanceof Error ? error.message : 'Certificate could not be prepared.') }
   }
   if (!certificate?.certificate_file_path) return jsonError(res, 503, 'Certificate PDF has not been stored.')
   const { data: signed, error } = await db.storage.from('certificates').createSignedUrl(certificate.certificate_file_path, 60, { download: `${certificate.certificate_number}.pdf` })
   if (error || !signed) return jsonError(res, 503, 'Certificate download is unavailable.')
-  return res.status(200).json({ certificate, url: signed.signedUrl })
+  return res.status(200).json({ certificate, url: signed.signedUrl, emailStatus })
 }

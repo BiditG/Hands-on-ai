@@ -33,12 +33,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== 'GET') return jsonError(res, 405, 'Method not allowed.')
   const db = createAdminSupabaseClient()
   const session = await getGuestEnrollment(req)
-  const guestEnrollment = session?.enrollments as Row | undefined
+  const previewId = process.env.NODE_ENV === 'development' && req.query.workshopPreview === '1' &&
+    typeof req.query.courseId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.query.courseId)
+    ? req.query.courseId : ''
+  if (previewId) {
+    const { data: physical } = await db.from('courses').select('id').eq('id', previewId).eq('available_physical', true).eq('is_active', true).eq('publication_state', 'PUBLISHED').maybeSingle()
+    if (!physical) return jsonError(res, 404, 'This physical course is unavailable.')
+  }
+  const guestEnrollment = previewId
+    ? { id: '', course_id: previewId, enrollment_status: 'ACTIVE', guest_students: { full_name: 'Student Preview' } } as Row
+    : session?.enrollments as Row | undefined
 
   if (guestEnrollment && ['ACTIVE', 'COMPLETED'].includes(guestEnrollment.enrollment_status)) {
     const [{ data: course, error }, { data: progress }] = await Promise.all([
       db.from('courses').select('id,title,slug,duration_days,assessment_config').eq('id', guestEnrollment.course_id).eq('is_active', true).eq('publication_state', 'PUBLISHED').maybeSingle(),
-      db.from('guest_course_progress').select('completed_modules,responses,state,updated_at').eq('enrollment_id', guestEnrollment.id).maybeSingle(),
+      previewId ? Promise.resolve({ data: null }) : db.from('guest_course_progress').select('completed_modules,responses,state,updated_at').eq('enrollment_id', guestEnrollment.id).maybeSingle(),
     ])
     if (error || !course) return jsonError(res, 404, 'The assigned course is unavailable.')
     const [{ data: modules, error: modulesError }, { data: questions, error: questionsError }] = await Promise.all([
@@ -54,7 +63,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const { user } = await getUser(req, res)
-  if (!user) return jsonError(res, 401, 'Sign in or join with your workshop code to access this course.')
+  if (!user) {
+    const courseId = typeof req.query.courseId === 'string' && /^[0-9a-f-]{36}$/i.test(req.query.courseId) ? req.query.courseId : ''
+    const { data: entryCourse } = courseId
+      ? await db.from('courses').select('available_physical').eq('id', courseId).maybeSingle()
+      : { data: null }
+    const physical = !courseId || entryCourse?.available_physical
+    return res.status(401).json({
+      error: physical ? 'Enter your workshop code to access this physical course.' : 'Sign in to access your online course.',
+      entryUrl: physical ? '/join' + (courseId ? '?courseId=' + encodeURIComponent(courseId) : '') : '/sign-in?next=' + encodeURIComponent('/course?courseId=' + courseId),
+      entryLabel: physical ? 'Enter workshop code' : 'Sign in',
+    })
+  }
   let enrollmentQuery = db.from('enrollments').select('id,course_id,cohort_id,enrollment_status,enrollment_type,assessment_unlocked,enrolled_at,courses(id,title,slug,description,duration_days,assessment_config),workshop_cohorts(current_day,school_workshops(current_day))').eq('student_id', user.id).in('enrollment_status', ['ACTIVE', 'COMPLETED']).order('enrolled_at', { ascending: false }).limit(1)
   if (typeof req.query.courseId === 'string') enrollmentQuery = db.from('enrollments').select('id,course_id,cohort_id,enrollment_status,enrollment_type,assessment_unlocked,enrolled_at,courses(id,title,slug,description,duration_days,assessment_config),workshop_cohorts(current_day,school_workshops(current_day))').eq('student_id', user.id).eq('course_id', req.query.courseId).in('enrollment_status', ['ACTIVE', 'COMPLETED']).limit(1)
   const { data: rows, error: enrollmentError } = await enrollmentQuery

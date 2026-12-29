@@ -10,25 +10,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method !== 'POST') return jsonError(res, 405, 'Method not allowed.')
   const parsed = z.object({
     fullName: z.string().trim().min(2).max(120),
-    email: z.union([z.string().trim().email().max(254), z.literal('')]).optional().default(''),
+    email: z.string().trim().email().max(254),
     phone: z.string().regex(/^9[78]\d{8}$/),
     code: z.string().trim().min(1).max(40),
     courseId: z.string().uuid().optional(),
   }).safeParse(req.body)
-  if (!parsed.success) return jsonError(res, 400, 'Enter your full name, a valid 10-digit Nepal mobile number starting with 97 or 98, and workshop access code. Email is optional.')
+  if (!parsed.success) return jsonError(res, 400, 'Enter your full name, email, 10-digit Nepal mobile number, and workshop access code.')
   try {
     const canonicalCode = parsed.data.code.replace(/[\s-]/g, '').toUpperCase()
     if (!/^[A-Z0-9]{6}$/.test(canonicalCode))
       return jsonError(res, 400, 'Workshop access codes must contain exactly six letters or numbers.')
     if (canonicalCode === 'TESTAI') {
-      const auth = await requireRole(req, res, ['ADMIN', 'SUPER_ADMIN'])
-      if (!auth) return
+      if (process.env.NODE_ENV !== 'development') {
+        const auth = await requireRole(req, res, ['ADMIN', 'SUPER_ADMIN'])
+        if (!auth) return
+      }
       if (!parsed.data.courseId) return jsonError(res, 400, 'Choose a course to preview.')
       const db = createAdminSupabaseClient()
-      const { data: course } = await db.from('courses').select('id,slug,duration_days').eq('id', parsed.data.courseId).eq('is_active', true).eq('publication_state', 'PUBLISHED').maybeSingle()
+      const { data: course } = await db.from('courses').select('id,slug,duration_days').eq('id', parsed.data.courseId).eq('is_active', true).eq('publication_state', 'PUBLISHED').eq('available_physical', true).maybeSingle()
       if (!course) return jsonError(res, 404, 'Choose an active, published course to preview.')
       res.setHeader('Cache-Control', 'private, no-store')
-      return res.status(200).json({ redeemed: true, testPreview: true, courseId: course.id, courseSlug: course.slug, durationDays: course.duration_days, studentName: parsed.data.fullName })
+      return res.status(200).json({ redeemed: true, testPreview: true, workshopPreview: process.env.NODE_ENV === 'development', courseId: course.id, courseSlug: course.slug, durationDays: course.duration_days, studentName: parsed.data.fullName })
     }
     const codeHash = createHash('sha256').update(canonicalCode).digest('hex')
     const db = createAdminSupabaseClient()
@@ -40,6 +42,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { data: allowed, error: limitError } = await db.rpc('allow_guest_code_attempt', { p_ip_hash: ipHash, p_email_hash: identityHash })
     if (limitError) return jsonError(res, 503, 'Course joining is temporarily unavailable. Please try again shortly.')
     if (!allowed) return jsonError(res, 429, 'Too many code attempts. Wait ten minutes before trying again.')
+    if (parsed.data.courseId) {
+      const { data: code } = await db.from('course_access_codes').select('course_id').eq('code_hash', codeHash).maybeSingle()
+      if (!code || code.course_id !== parsed.data.courseId) return jsonError(res, 400, 'This workshop code does not match the selected course.')
+    }
     const { data: enrollment, error } = await db.rpc('redeem_guest_course_access_code', {
       p_code_hash: codeHash,
       p_full_name: parsed.data.fullName,

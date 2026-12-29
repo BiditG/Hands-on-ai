@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from '@/lib/backend/supabase'
 import { getGuestEnrollment } from '@/lib/backend/guest-session'
 import { getUser, jsonError } from '@/lib/backend/http'
 import { validateCompletedModules } from '@/lib/backend/validate-course-progress'
+import { issueEligibleGuestCertificate } from '@/lib/backend/guest-certificate'
 
 const progressInput = z.object({
   completedModules: z.array(z.number().int().min(0).max(12)).max(13),
@@ -87,6 +88,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const dayModuleRanges = durationDays === 1 ? [[0, 5]] : [[0, 4], [5, 7], [8, 12]]
   const completed = new Set(completedModules)
+  if (newlyCompleted.length && session?.guest_student_id && unlockedModules.length === modules.length && unlockedModules.every((_, index) => completed.has(index))) {
+    try { await issueEligibleGuestCertificate(enrollment.id, session.guest_student_id) }
+    catch (error) { console.warn('Certificate will be available after a passing assessment or admin retry:', error instanceof Error ? error.message : error) }
+  }
   for (let day = 1; day <= Math.min(activeDay, durationDays); day++) {
     const [start, end] = dayModuleRanges[day - 1] || []
     if (start !== undefined && Array.from({ length: end - start + 1 }, (_, offset) => start + offset).every((index) => completed.has(index))) {

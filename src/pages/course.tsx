@@ -68,8 +68,10 @@ const MdxContent = ({ source }: { source: string }): JSX.Element => {
 const Course: NextPageWithLayout = (): JSX.Element | null => {
   const router = useRouter()
   const previewMode = router.query.preview === '1'
+  const workshopPreview = router.query.workshopPreview === '1'
   const [data, setData] = useState<CourseData | null>(null)
   const [error, setError] = useState('')
+  const [entryAction, setEntryAction] = useState({ url: '/join', label: 'Enter workshop code' })
   const [busy, setBusy] = useState(false)
   const [saveStatus, setSaveStatus] = useState('Loading course…')
   const [moduleIndex, setModuleIndex] = useState(0)
@@ -111,17 +113,22 @@ const Course: NextPageWithLayout = (): JSX.Element | null => {
 
   useEffect(() => {
     if (!router.isReady) return
-    const url = previewMode ? `/api/admin/courses/draft?courseId=${String(router.query.courseId || '')}` : `/api/guest/course${router.query.courseId ? `?courseId=${encodeURIComponent(String(router.query.courseId))}` : ''}`
+    const url = workshopPreview ? `/api/guest/course?workshopPreview=1&courseId=${encodeURIComponent(String(router.query.courseId || ''))}` : previewMode ? `/api/admin/courses/draft?courseId=${String(router.query.courseId || '')}` : `/api/guest/course${router.query.courseId ? `?courseId=${encodeURIComponent(String(router.query.courseId))}` : ''}`
     fetch(url).then(async r => {
       const d = await r.json()
-      if (!r.ok) throw new Error(d.error || 'Course could not load.')
+      if (!r.ok) {
+        if (d.entryUrl) setEntryAction({ url: d.entryUrl, label: d.entryLabel })
+        throw new Error(d.error || 'Course could not load.')
+      }
       const draftContent = d.content as CourseData
-    const loaded: CourseData = previewMode ? { ...draftContent, modules: (draftContent.modules || []).map((m, mi) => ({ ...m, id: m.id || `draft-module-${mi}`, module_pages: (m.module_pages || []).map((p, pi) => ({ ...p, id: p.id || `draft-page-${mi}-${pi}` })) })), student: { full_name: 'Student Preview' }, enrollmentId: '', currentDay: 3, progress: { completed_modules: [], responses: {}, state: {} }, assessment: (draftContent.assessment || []).map((q, i) => ({ ...q, id: q.id || `draft-question-${i}` })) } : d
+    const loaded: CourseData = previewMode && !workshopPreview ? { ...draftContent, modules: (draftContent.modules || []).map((m, mi) => ({ ...m, id: m.id || `draft-module-${mi}`, module_pages: (m.module_pages || []).map((p, pi) => ({ ...p, id: p.id || `draft-page-${mi}-${pi}` })) })), student: { full_name: 'Student Preview' }, enrollmentId: '', currentDay: 3, progress: { completed_modules: [], responses: {}, state: {} }, assessment: (draftContent.assessment || []).map((q, i) => ({ ...q, id: q.id || `draft-question-${i}` })) } : d
       setData(loaded); setResponses(loaded.progress?.responses || {}); setState(loaded.progress?.state || {}); setCompleted(loaded.progress?.completed_modules || [])
+      const hasSlides = loaded.modules.some(module => module.module_pages.some(page => Array.isArray(page.content?.slides) && page.content.slides.length > 0))
+      setDashboardSection(loaded.enrollmentType === 'PHYSICAL' && hasSlides ? 'MATERIALS' : 'LEARNING')
       const restored = loaded.progress?.state || {}
       setModuleIndex(Math.min(Number(restored.moduleIndex) || 0, Math.max(0, loaded.modules.length))); setPageIndex(Math.max(0, Number(restored.pageIndex) || 0)); setResult(restored.assessmentResult || null); setQuizAnswers(restored.quizAnswers || {}); setQuizIndex(Math.max(0, Number(restored.quizIndex) || 0)); setShuffleSeed(restored.optionShuffleSeed || Math.random().toString(36).slice(2))
     }).catch(e => setError(e instanceof Error ? e.message : 'Course could not load.'))
-  }, [router.isReady, router.query.courseId, previewMode])
+  }, [router.isReady, router.query.courseId, previewMode, workshopPreview])
   useEffect(() => { setSlideIndex(0) }, [data?.course.id])
 
   useEffect(() => {
@@ -263,9 +270,9 @@ const Course: NextPageWithLayout = (): JSX.Element | null => {
     setGroupForm({ ...groupForm, filePath: payload.path }); setGroupStatus(`Uploaded ${file.name}. Submit the group project to save it.`)
   }
 
-  if (error && !data) return <Container maxWidth="sm" sx={{ py: 8 }}><Alert severity="error">{error}</Alert><Button href="/join" sx={{ mt: 2 }}>Return to Join Now</Button></Container>
+  if (error && !data) return <Container maxWidth="sm" sx={{ py: 8 }}><Alert severity="error">{error}</Alert><Button href={entryAction.url} sx={{ mt: 2 }}>{entryAction.label}</Button></Container>
   if (!data) return null
-  const courseMaterials = data.modules.flatMap(courseModule => courseModule.module_pages.flatMap(coursePage => (Array.isArray(coursePage.content?.slides) ? coursePage.content.slides : []).map((slide: Record<string, any>) => ({ ...slide, moduleTitle: courseModule.title, pageTitle: coursePage.title, dayNumber: courseModule.day_number }))))
+  const courseMaterials: Array<Record<string, any> & { moduleTitle: string; pageTitle: string; dayNumber: number }> = data.modules.flatMap(courseModule => courseModule.module_pages.flatMap(coursePage => (Array.isArray(coursePage.content?.slides) ? coursePage.content.slides : []).map((slide: Record<string, any>) => ({ ...slide, moduleTitle: courseModule.title, pageTitle: coursePage.title, dayNumber: courseModule.day_number }))))
   const activeSlide = courseMaterials[slideIndex]
   const activeSlideSource = activeSlide ? (activeSlide.type === 'pptx' || activeSlide.name?.toLowerCase().endsWith('.pptx') ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(activeSlide.url)}` : activeSlide.url) : ''
   const defs = [...(content.pairs as any[] || [])].map((pair, i) => ({ value: pair.right, original: i })).reverse()

@@ -106,7 +106,7 @@ const Courses: NextPageWithLayout = () => {
                 <Box sx={{ mt: 'auto', pt: 1.25, borderTop: '1px solid #EEEAE4' }}>
                   {courseType === 'ONLINE' ? <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mb: 1.25 }}><Typography sx={{ fontSize: 21, fontWeight: 750, color: 'primary.main' }}>{course.price_npr == null ? 'Ask for pricing' : `NPR ${Number(course.price_npr).toLocaleString('en-NP')}`}</Typography>{course.compare_at_price_npr && course.price_npr && course.compare_at_price_npr > course.price_npr && <Typography component="del" variant="body2" color="text.secondary">NPR {Number(course.compare_at_price_npr).toLocaleString('en-NP')}</Typography>}</Stack> : <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>Join with your class access code.</Typography>}
                   <Stack direction="row" spacing={1}>
-                    <Button component="a" href={courseType === 'ONLINE' ? '/payment?courseId=' + encodeURIComponent(course.id) : '/join'} fullWidth variant="contained" endIcon={<ArrowForwardRounded />} sx={{ borderRadius: 99, py: 1.1 }}>{courseType === 'ONLINE' ? 'Join now' : 'Join with code'}</Button>
+                    <Button component="a" href={courseType === 'ONLINE' ? '/payment?courseId=' + encodeURIComponent(course.id) : '/join?courseId=' + encodeURIComponent(course.id)} fullWidth variant="contained" endIcon={<ArrowForwardRounded />} sx={{ borderRadius: 99, py: 1.1 }}>{courseType === 'ONLINE' ? 'Join now' : 'Join with code'}</Button>
                     <Button component="a" href={'https://wa.me/9779761806844?text=' + encodeURIComponent('Hi! I’m interested in the ' + course.title + ' course.')} target="_blank" rel="noreferrer" aria-label={`Ask about ${course.title} on WhatsApp`} variant="outlined" sx={{ minWidth: 44, px: 0, borderRadius: '50%' }}><WhatsApp fontSize="small" /></Button>
                   </Stack>
                 </Box>
@@ -142,7 +142,7 @@ const Courses: NextPageWithLayout = () => {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} justifyContent="space-between">
             <Typography sx={{ fontSize: 24, fontWeight: 750, color: 'primary.main' }}>{courseType === 'ONLINE' ? (selectedCourse.price_npr == null ? 'Ask for pricing' : `NPR ${Number(selectedCourse.price_npr).toLocaleString('en-NP')}`) : 'Physical class'}</Typography>
             <Stack direction="row" spacing={1}>
-              <Button component="a" href={courseType === 'ONLINE' ? '/payment?courseId=' + encodeURIComponent(selectedCourse.id) : '/join'} variant="contained" endIcon={<ArrowForwardRounded />} sx={{ borderRadius: 99 }}>{courseType === 'ONLINE' ? 'Join now' : 'Join with code'}</Button>
+              <Button component="a" href={courseType === 'ONLINE' ? '/payment?courseId=' + encodeURIComponent(selectedCourse.id) : '/join?courseId=' + encodeURIComponent(selectedCourse.id)} variant="contained" endIcon={<ArrowForwardRounded />} sx={{ borderRadius: 99 }}>{courseType === 'ONLINE' ? 'Join now' : 'Join with code'}</Button>
               <Button component="a" href={'https://wa.me/9779761806844?text=' + encodeURIComponent('Hi! I’m interested in the ' + selectedCourse.title + ' course.')} target="_blank" rel="noreferrer" aria-label={`Ask about ${selectedCourse.title} on WhatsApp`} variant="outlined" sx={{ minWidth: 44, px: 0, borderRadius: '50%' }}><WhatsApp fontSize="small" /></Button>
             </Stack>
           </Stack>

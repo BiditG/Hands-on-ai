@@ -47,6 +47,7 @@ const learningPartners = [
   { name: 'Claude', src: '', width: 112 },
 ]
 type Feedback = { id: number; name: string | null; email: string | null; message: string }
+type PhysicalCourse = { id: string; title: string; description: string; duration_days: number; available_physical: boolean }
 const faqs = [
   ['What is Hands On AI?', 'Hands On AI is an AI education initiative where students learn practical, responsible ways to explore and create with artificial intelligence.'],
   ['Who can join the workshops?', 'Our workshops are designed for students. Contact us to discuss a program that fits your school or group.'],
@@ -62,6 +63,7 @@ const faqs = [
 const Home: NextPageWithLayout = () => {
   const [videoOpen, setVideoOpen] = useState(false)
   const [feedback, setFeedback] = useState<Feedback[]>([])
+  const [oneDayCourse, setOneDayCourse] = useState<PhysicalCourse | null>(null)
   const [gallerySlideIndex, setGallerySlideIndex] = useState(1)
   const [galleryTransition, setGalleryTransition] = useState(true)
   const [galleryPaused, setGalleryPaused] = useState(false)
@@ -72,6 +74,9 @@ const Home: NextPageWithLayout = () => {
   const gallerySlides = [gallery[gallery.length - 1], ...gallery, gallery[0]]
   useEffect(() => {
     fetch('/api/feedback/public').then((response) => response.ok ? response.json() : Promise.reject()).then((data: { feedback?: Feedback[] }) => setFeedback(data.feedback || [])).catch(() => undefined)
+    fetch('/api/courses').then(response => response.ok ? response.json() : Promise.reject()).then((data: { courses?: PhysicalCourse[] }) => {
+      setOneDayCourse(data.courses?.find(course => course.duration_days === 1 && course.available_physical !== false) || null)
+    }).catch(() => undefined)
   }, [])
   useEffect(() => {
     const node = statsRef.current
@@ -126,7 +131,7 @@ const Home: NextPageWithLayout = () => {
             <Typography component="h1" sx={{ fontSize: 'clamp(40px, 5.2vw, 68px)', letterSpacing: '-.045em', fontWeight: 600, lineHeight: 1.08, mb: 2 }}><Box component="span" sx={{ display: 'inline-block', animation: 'headline-arrive 800ms cubic-bezier(.2,.7,.2,1) both', '@keyframes headline-arrive': { from: { opacity: 0, transform: 'translateY(14px)' }, to: { opacity: 1, transform: 'translateY(0)' } }, '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>Hands On AI</Box><Box component="span" sx={{ display: 'block', color: 'secondary.dark', fontSize: '.46em', letterSpacing: '-.025em', mt: 2 }}>Learn AI. Create with AI. Build the future.</Box></Typography>
             <Typography sx={{ color: 'text.secondary', fontSize: { xs: 17, md: 19 }, maxWidth: 560, lineHeight: 1.8 }}>Hands On AI is a Nepal-based AI learning initiative designed for students in Grades 6–9. We help young learners explore artificial intelligence through creative experiments, teamwork, and practical projects.</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 4 }}>
-              <Button href="/join" variant="contained" size="large" endIcon={<ArrowForwardRounded />}>Join Us</Button>
+              <Button href="/courses" variant="contained" size="large" endIcon={<ArrowForwardRounded />}>Explore courses</Button>
               <Button href="/contact#book-us" variant="outlined" size="large" sx={{ borderWidth: 1.5, '&:hover': { borderWidth: 1.5 } }}>Book Us</Button>
             </Stack>
             <Box sx={{ mt: 3, p: 2, borderRadius: 3, bgcolor: 'rgba(255,255,255,.68)', border: '1px solid rgba(23,40,64,.08)' }}>
@@ -157,6 +162,14 @@ const Home: NextPageWithLayout = () => {
       </Container>
     </Box>
 
+    {oneDayCourse && <Box id="one-day-course" sx={{ py: { xs: 3, md: 4 }, bgcolor: '#F1EADF' }}><Container maxWidth="lg">
+      <Box sx={{ p: { xs: 2.5, md: 3.5 }, borderRadius: 4, bgcolor: 'white', border: '1px solid rgba(23,40,64,.1)', display: 'flex', flexDirection: { xs: 'column', md: 'row' }, alignItems: { md: 'center' }, justifyContent: 'space-between', gap: 2 }}>
+        <Box><Typography variant="overline" sx={{ color: 'secondary.dark', fontWeight: 700, letterSpacing: 1.5 }}>ONE DAY · PHYSICAL CLASS</Typography>
+          <Typography component="h2" sx={{ fontSize: { xs: 25, md: 32 }, fontWeight: 700 }}>{oneDayCourse.title}</Typography>
+          <Typography color="text.secondary" sx={{ mt: .5, maxWidth: 680 }}>{oneDayCourse.description}</Typography></Box>
+        <Button href={`/join?courseId=${encodeURIComponent(oneDayCourse.id)}`} variant="contained" size="large" endIcon={<ArrowForwardRounded />} sx={{ flexShrink: 0, borderRadius: 99 }}>Enter class</Button>
+      </Box>
+    </Container></Box>}
     <Box ref={statsRef} aria-label="Hands On AI at a glance" sx={{ py: { xs: 4, md: 5 }, bgcolor: '#172840', color: 'white', overflow: 'hidden' }}>
       <Container maxWidth="lg">
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: { xs: 1, sm: 0 }, borderRadius: 4, background: 'radial-gradient(circle at 50% 0%, rgba(221,190,144,.16), transparent 60%)' }}>

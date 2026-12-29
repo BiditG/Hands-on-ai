@@ -23,6 +23,7 @@ import {
 } from '@mui/material'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import CourseMarketplaceAdmin from '@/components/admin/course-marketplace'
+import WorkshopCertificates from '@/components/admin/workshop-certificates'
 
 type Row = Record<string, any>
 type ApiResult = Record<string, any>
@@ -70,8 +71,9 @@ const parseAssessmentImport = (source: string): Row[] => {
 }
 const sectionGroups = [
   { title: 'DASHBOARD', items: ['Overview'] },
-  { title: 'ONLINE COURSES', items: ['Online Courses', 'Online Enrollments', 'Certificates', 'Group Projects'] },
+  { title: 'ONLINE COURSES', items: ['Online Courses', 'Online Enrollments', 'Group Projects'] },
   { title: 'PHYSICAL COURSES', items: ['Physical Courses', 'Course Codes', 'Students'] },
+  { title: 'CERTIFICATES', items: ['Certificates'] },
   { title: 'OPERATIONS', items: ['Schools', 'Workshops', 'Bookings', 'Finance'] },
   { title: 'COMMUNICATION', items: ['Questions', 'Feedback', 'Notifications'] },
   { title: 'SYSTEM', items: ['Admin Management'] },
@@ -907,6 +909,7 @@ export default function AdminPage({ requiredRole = 'ADMIN' }: { requiredRole?: '
               </>}
             </>}
           </>}
+          {section === 'Certificates' && <WorkshopCertificates onChanged={loadSection} />}
           {['Bookings', 'Questions', 'Feedback', 'Notifications', 'Group Projects', 'Certificates'].includes(
             section
           ) && (

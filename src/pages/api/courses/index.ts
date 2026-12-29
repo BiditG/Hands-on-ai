@@ -43,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     const courses = await Promise.all((data || []).map(async (item) => {
       const summary = ratingsByCourse.get(item.id)
-      const thumbnailVersion = item.thumbnail_path ? String(item.thumbnail_path).split('/').pop() : ''
+      const thumbnailVersion = item.thumbnail_path ? String(item.thumbnail_path).split('/').pop() || '' : ''
       const thumbnailUrl = item.thumbnail_path ? `/api/courses/${encodeURIComponent(item.id)}/thumbnail?v=${encodeURIComponent(thumbnailVersion)}` : null
       return { ...item, thumbnail_url: thumbnailUrl, average_rating: summary ? Number((summary.total / summary.count).toFixed(1)) : 0, rating_count: summary?.count || 0, my_rating: summary?.mine || null }
     }))

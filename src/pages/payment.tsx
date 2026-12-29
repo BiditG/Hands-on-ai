@@ -88,8 +88,8 @@ const Payment: NextPageWithLayout = () => {
                 <Box component="img" src={checkout.paymentQrUrl} alt="Course payment QR code" sx={{ display: 'block', width: 'min(100%, 260px)', aspectRatio: '1', objectFit: 'contain', bgcolor: 'white', borderRadius: 2, mx: 'auto', mt: 1.5 }} />
               </Box>
               <Button component="a" href="https://wa.me/9779761806844" target="_blank" rel="noreferrer" startIcon={<WhatsApp />} sx={{ fontWeight: 700 }}>Questions? WhatsApp +977 9761806844</Button>
-            </CardContent></Card>
-            <Card component="form" onSubmit={requestApproval} elevation={0} sx={{ borderRadius: 4, border: '1px solid #E8DDCB' }}><CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
+            </CardContent></Card></Box>
+            <Box component="form" onSubmit={requestApproval}><Card elevation={0} sx={{ borderRadius: 4, border: '1px solid #E8DDCB' }}><CardContent sx={{ p: { xs: 2.5, md: 3 } }}>
               <Typography variant="h6" fontWeight={700}>Request course approval</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: .5, mb: 2 }}>After paying, enter the transaction reference shown by your payment app. An administrator will verify it before granting access.</Typography>
               <TextField fullWidth required label="Payment transaction reference" value={paymentReference} onChange={e => setPaymentReference(e.target.value)} inputProps={{ minLength: 3, maxLength: 100 }} helperText="Use the reference or transaction ID from your payment receipt." />

@@ -28,14 +28,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const bucket = 'course-materials'
   const extension = isPdf ? 'pdf' : 'pptx'
   const path = `${auth.user.id}/${crypto.randomUUID()}.${extension}`
-  const upload = async () => db.storage.from(bucket).upload(path, file, { contentType, upsert: true })
+  const upload = (): Promise<{ data: unknown; error: { message: string } | null }> => db.storage.from(bucket).upload(path, file, { contentType, upsert: true })
   let { error } = await upload()
-  if (error && (error.statusCode === '404' || error.message.toLowerCase().includes('bucket not found'))) {
+  if (error && /bucket not found|not found|404/i.test(error.message)) {
     const { error: bucketError } = await db.storage.createBucket(bucket, { public: false, fileSizeLimit: MAX_BYTES, allowedMimeTypes: ['application/pdf', PPTX] })
     if (!bucketError || bucketError.message.toLowerCase().includes('already exists')) ({ error } = await upload())
   }
   if (error && /mime type|content-type|not allowed/i.test(error.message)) {
-    const { error: policyError } = await db.storage.updateBucket(bucket, { allowedMimeTypes: ['application/pdf', PPTX], fileSizeLimit: MAX_BYTES })
+    const { error: policyError } = await db.storage.updateBucket(bucket, { public: false, allowedMimeTypes: ['application/pdf', PPTX], fileSizeLimit: MAX_BYTES })
     if (!policyError) ({ error } = await upload())
   }
   if (error) return jsonError(res, 503, 'Slide storage is unavailable. Please try again.')

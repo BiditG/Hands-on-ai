@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createAdminSupabaseClient } from '@/lib/backend/supabase'
 import { getGuestEnrollment } from '@/lib/backend/guest-session'
 import { getUser, jsonError } from '@/lib/backend/http'
+import { issueEligibleGuestCertificate } from '@/lib/backend/guest-certificate'
 
 const input = z.object({ courseId: z.string().uuid().optional(), answers: z.array(z.object({ questionId: z.string().uuid(), selectedAnswer: z.number().int().min(0).max(3) })).min(1).max(100) })
 
@@ -53,5 +54,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const { error: answerError } = await db.from('quiz_answers').insert(questions.map(q => ({ attempt_id: attempt.id, question_id: q.id, selected_answer: selected.get(q.id), is_correct: selected.get(q.id) === q.correct_answer })))
   if (answerError) return jsonError(res, 500, 'Assessment answers could not be saved.')
   const review = questions.map(q => ({ id: q.id, question: q.question_text, options: q.options, selectedAnswer: selected.get(q.id), correctAnswer: q.correct_answer, explanation: q.explanation }))
+  if (passed && session?.guest_student_id) {
+    try { await issueEligibleGuestCertificate(enrollmentId, session.guest_student_id) }
+    catch (error) { console.warn('Certificate will be available after course completion or admin retry:', error instanceof Error ? error.message : error) }
+  }
   return res.status(201).json({ result: { id: attempt.id, scorePercentage: score, correctAnswers: correct, totalQuestions: questions.length, passed, passingPercentage: passing, submittedAt: attempt.submitted_at, review } })
 }

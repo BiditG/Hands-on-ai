@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+const { PHASE_DEVELOPMENT_SERVER } = require('next/constants')
 const imageDomains = []
 if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
   try { imageDomains.push(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname) } catch { /* Ignore invalid optional image host configuration. */ }
@@ -13,4 +14,7 @@ const nextConfig = {
   },
 }
 
-module.exports = nextConfig
+module.exports = (phase) => ({
+  ...nextConfig,
+  distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
+})
