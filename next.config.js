@@ -7,6 +7,7 @@ if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
 
 const nextConfig = {
   reactStrictMode: true,
+  experimental: { cpus: 2 },
   images: {
     domains: imageDomains,
     formats: ['image/webp'],

@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Public hostname, also used as the SMTP default in server code.
+  SECRETS_SCAN_OMIT_KEYS = "SMTP_HOST"
